@@ -105,9 +105,10 @@ function RouteBounds({ coordinates }: { coordinates: [number, number][] }) {
 interface RouteMapProps {
   routeCoordinates?: [number, number][];
   stations?: any[]; // Updated to any to support is_pitstop
+  onBookStation?: (station: any) => void;
 }
 
-export default function RouteMap({ routeCoordinates = [], stations = [] }: RouteMapProps) {
+export default function RouteMap({ routeCoordinates = [], stations = [], onBookStation }: RouteMapProps) {
   const [position, setPosition] = useState<[number, number] | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -179,6 +180,15 @@ export default function RouteMap({ routeCoordinates = [], stations = [] }: Route
                   <p>💰 ₹{station.price_per_kwh}/kWh • ⭐ {station.rating}</p>
                   {station.operator_name && <p className="text-gray-400">by {station.operator_name}</p>}
                 </div>
+                {onBookStation && station.id && (
+                  <button
+                    type="button"
+                    onClick={() => onBookStation(station)}
+                    className="mt-2.5 w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-1.5 px-3 rounded-lg transition-colors"
+                  >
+                    Book Slot
+                  </button>
+                )}
               </div>
             </Popup>
           </Marker>

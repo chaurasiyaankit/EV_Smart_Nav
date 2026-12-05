@@ -1,22 +1,27 @@
 @echo off
-title EV SmartNav Launcher
-echo Starting EV SmartNav Driver Project...
+title EV SmartNav Platform Launcher
+color 0B
 
-:: Navigate to the project directory
-cd /d "F:\EV Smart nav\EVSmartNav\EV-SmartNav-Driver\frontend"
+echo ==================================================
+echo      EV SmartNav Unified Platform Launcher
+echo ==================================================
+echo.
 
-:: Start the Vite development server in a new terminal window
-start "EV SmartNav Server" cmd /k "npm run dev"
+echo [1/3] Starting Machine Learning Backend (Port 8000)...
+start "EV SmartNav - ML Backend" cmd /k "cd /d "%~dp0EV-SmartNav-Driver\ai-engine" && python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000"
 
-:: Start the Python AI Engine backend in a new terminal window
-start "EV SmartNav AI Engine" cmd /k "cd /d ""F:\EV Smart nav\EVSmartNav\EV-SmartNav-Driver\ai-engine"" && python main.py"
+echo [2/3] Starting Driver Portal Frontend (Port 5173)...
+start "EV SmartNav - Driver Portal" cmd /k "cd /d "%~dp0EV-SmartNav-Driver\frontend" && npm run dev -- --port 5173"
 
-:: Wait for a few seconds to let the server start up
-echo Waiting for the local server to start...
+echo [3/3] Starting Infrastructure Intelligence Portal (Port 5174)...
+start "EV SmartNav - Gov Portal" cmd /k "cd /d "%~dp0EVSmartnav_part2\EV-Infrastructure-AI\frontend" && npm run dev -- --port 5174"
+
+echo.
+echo Services are booting up... Waiting 5 seconds before opening browser...
 timeout /t 5 /nobreak > nul
 
-:: Open the website in the default browser
-start http://localhost:5173
+echo Opening Unified Auth Portal...
+start http://localhost:5173/auth
 
-echo Done! The website should open shortly.
+echo Done! The platform is now running.
 exit

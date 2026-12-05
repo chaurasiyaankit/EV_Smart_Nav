@@ -1,9 +1,14 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from typing import List
+import asyncio
+import time
 import requests
 import joblib
 import numpy as np
+import pandas as pd
+from sklearn.cluster import KMeans
 import os
 import math
 
@@ -25,6 +30,8 @@ SUPABASE_URL = os.environ.get("VITE_SUPABASE_URL", "")
 SUPABASE_KEY = os.environ.get("VITE_SUPABASE_ANON_KEY", "")
 GRAPHHOPPER_API_KEY = "7e6523ec-721e-4311-a341-522673099c5d"
 
+from bookings import router as bookings_router
+
 app = FastAPI(title="EV AI Routing Engine")
 
 app.add_middleware(
@@ -34,6 +41,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(bookings_router)
 
 MODEL_PATH = os.path.join(os.path.dirname(__file__), 'ev_energy_model.joblib')
 try:
@@ -295,6 +304,158 @@ async def calculate_optimal_route(req: RouteRequest):
         "nearby_stations": nearby_stations,
         "route_geojson": final_geojson
     }
+
+
+# ---------------------------------------------------------------------------
+# Part 2 Infrastructure AI Endpoints (/forecast, /placement/*, /overpass)
+# ---------------------------------------------------------------------------
+
+class Location(BaseModel):
+    lat: float
+    lng: float
+
+
+class PlacementRequest(BaseModel):
+    zones: List[Location]
+    num_clusters: int = 5
+
+
+class Candidate(BaseModel):
+    name: str
+    lat: float
+    lng: float
+    traffic: float
+    ev_density: float
+    population: float
+    competitor_dist: float
+
+
+class ScoreRequest(BaseModel):
+    candidates: List[Candidate]
+
+
+_FORECAST_CACHE: dict[tuple[str, int], tuple[float, dict]] = {}
+_FORECAST_TTL_SECONDS = 300.0
+
+_OVERPASS_CACHE: dict[str, tuple[float, dict]] = {}
+_OVERPASS_TTL_SECONDS = 600.0
+_OVERPASS_FALLBACK_TTL_SECONDS = 60.0
+_overpass_lock = asyncio.Lock()
+_OVERPASS_ENDPOINTS = (
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+)
+
+
+@app.post("/placement/cluster")
+def cluster_zones(request: PlacementRequest):
+    if not request.zones:
+        raise HTTPException(status_code=400, detail="No zones provided")
+
+    coords = [[z.lng, z.lat] for z in request.zones]
+    kmeans = KMeans(n_clusters=min(len(coords), request.num_clusters), random_state=42, n_init=10)
+    kmeans.fit(coords)
+
+    centroids = kmeans.cluster_centers_
+    return {"clusters": [{"lat": c[1], "lng": c[0]} for c in centroids]}
+
+
+@app.post("/placement/score")
+def score_candidates(request: ScoreRequest):
+    results = []
+    for c in request.candidates:
+        score = (0.30 * c.traffic) + (0.25 * c.ev_density) + (0.25 * c.competitor_dist) + (0.15 * c.population) + (0.05 * 80)
+        results.append({
+            "name": c.name,
+            "lat": c.lat,
+            "lng": c.lng,
+            "score": round(score, 1),
+            "roi_pct": round(score * 0.25, 1),
+            "cost_lakhs": round((c.population * 2 + c.competitor_dist) * 0.5 + 15, 1)
+        })
+    results.sort(key=lambda x: x["score"], reverse=True)
+    return {"scored_candidates": results}
+
+
+@app.get("/forecast")
+def get_forecast(zone: str = "default", weeks: int = 26):
+    cache_key = (zone, weeks)
+    now = time.monotonic()
+    cached = _FORECAST_CACHE.get(cache_key)
+    if cached and (now - cached[0]) < _FORECAST_TTL_SECONDS:
+        return cached[1]
+
+    from prophet import Prophet
+
+    np.random.seed(42)
+    dates = pd.date_range(start=pd.Timestamp.today() - pd.Timedelta(weeks=52), periods=52, freq='W')
+    y = np.linspace(1000, 2500, 52) + np.random.normal(0, 100, 52)
+    df = pd.DataFrame({'ds': dates, 'y': y})
+
+    model = Prophet(weekly_seasonality=True)
+    model.fit(df)
+
+    future = model.make_future_dataframe(periods=weeks, freq='W')
+    forecast = model.predict(future)
+
+    results = forecast[['ds', 'yhat', 'yhat_lower', 'yhat_upper']].tail(weeks)
+
+    payload = {
+        "forecast": [
+            {
+                "week": i + 1,
+                "timestamp": str(row['ds']),
+                "yhat": float(row['yhat']),
+                "yhat_lower": float(row['yhat_lower']),
+                "yhat_upper": float(row['yhat_upper'])
+            }
+            for i, row in results.iterrows()
+        ],
+        "trend": "increasing" if results.iloc[-1]['yhat'] > results.iloc[0]['yhat'] else "decreasing",
+        "confidence": 0.85
+    }
+    _FORECAST_CACHE[cache_key] = (now, payload)
+    return payload
+
+
+def _query_overpass_upstream(query: str) -> dict:
+    for endpoint in _OVERPASS_ENDPOINTS:
+        try:
+            resp = requests.post(endpoint, data=query.encode("utf-8"), timeout=15)
+            if resp.status_code == 200:
+                data = resp.json()
+                return {"elements": data.get("elements", []), "fallback": False}
+        except Exception:
+            continue
+    return {"elements": [], "fallback": True}
+
+
+@app.post("/overpass")
+async def proxy_overpass(request: Request):
+    """Cached, serialized Overpass proxy so frontend views avoid 429/502 console errors."""
+    raw_body = await request.body()
+    query = raw_body.decode("utf-8", errors="ignore").strip()
+    if not query:
+        return {"elements": [], "fallback": True}
+
+    now = time.monotonic()
+    cached = _OVERPASS_CACHE.get(query)
+    if cached:
+        ttl = _OVERPASS_FALLBACK_TTL_SECONDS if cached[1].get("fallback") else _OVERPASS_TTL_SECONDS
+        if (now - cached[0]) < ttl:
+            return cached[1]
+
+    async with _overpass_lock:
+        now = time.monotonic()
+        cached = _OVERPASS_CACHE.get(query)
+        if cached:
+            ttl = _OVERPASS_FALLBACK_TTL_SECONDS if cached[1].get("fallback") else _OVERPASS_TTL_SECONDS
+            if (now - cached[0]) < ttl:
+                return cached[1]
+
+        payload = await asyncio.to_thread(_query_overpass_upstream, query)
+        _OVERPASS_CACHE[query] = (time.monotonic(), payload)
+        return payload
 
 if __name__ == "__main__":
     import uvicorn

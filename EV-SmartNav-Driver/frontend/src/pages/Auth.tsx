@@ -10,6 +10,7 @@ import { Navbar } from '../components/Navbar';
 import { CarTransition } from '../components/CarTransition';
 import { AuthBackground } from '../components/AuthBackground';
 import { useAuth } from '../context/AuthContext';
+import { supabase } from '../lib/supabase';
 
 export default function Auth() {
   const navigate = useNavigate();
@@ -20,12 +21,32 @@ export default function Auth() {
   useEffect(() => {
     if (session) {
       const role = session.user?.user_metadata?.role;
-      // If logging in on the Gov side but user is a driver, don't auto-navigate. 
-      // Let handleGovSubmit process the error and logout.
-      if (isFlipped && role !== 'gov' && role !== 'operator') {
-        return;
+      if (role === 'gov' || role === 'operator' || role === 'admin' || role === 'government') {
+        // Redirect gov users to the Part 2 platform with parameters
+        const constructAndRedirect = async () => {
+          const { data: profile } = await supabase.from('gov_profiles').select('*').eq('id', session.user.id).single();
+          const { data: userProfile } = await supabase.from('profiles').select('*').eq('id', session.user.id).single();
+          
+          const params = new URLSearchParams();
+          params.append('officialEmail', session.user.email || '');
+          if (profile?.org_name) params.append('orgName', profile.org_name);
+          if (profile?.org_type) params.append('orgType', profile.org_type);
+          if (userProfile?.full_name) params.append('fullName', userProfile.full_name);
+          if (profile?.designation) params.append('designation', profile.designation);
+          if (userProfile?.role) params.append('role', userProfile.role);
+          if (profile?.state) params.append('state', profile.state);
+          if (profile?.region) params.append('region', profile.region);
+          if (profile?.num_charging_stations) params.append('numChargingStations', profile.num_charging_stations.toString());
+          if (profile?.assigned_stations) params.append('stationIds', profile.assigned_stations);
+          
+          window.location.href = `http://localhost:5174/admin?${params.toString()}`;
+        };
+        constructAndRedirect();
+      } else if (!isFlipped) {
+        // Only redirect to driver dashboard if user is NOT on the Gov login card
+        // When isFlipped is true, handleGovSubmit will manage the redirect to port 5174
+        navigate('/dashboard');
       }
-      navigate('/dashboard');
     }
   }, [session, navigate, isFlipped]);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -165,7 +186,94 @@ export default function Auth() {
 
   const handleGovSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setAuthError("The Gov & Operators platform is currently under development. Registration and login are disabled.");
+    setAuthError(null);
+    setAuthLoading(true);
+
+    try {
+      if (govMode === 'signin') {
+        const { error } = await signIn(govData.officialEmail, govData.password);
+        if (error) {
+          setAuthError(error.message);
+        } else {
+          // Fetch gov profile to construct URL
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) {
+            const { data: profile } = await supabase.from('gov_profiles').select('*').eq('id', user.id).single();
+            const { data: userProfile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+            
+            const params = new URLSearchParams();
+            params.append('officialEmail', govData.officialEmail);
+            if (profile?.org_name) params.append('orgName', profile.org_name);
+            if (profile?.org_type) params.append('orgType', profile.org_type);
+            if (userProfile?.full_name) params.append('fullName', userProfile.full_name);
+            if (profile?.designation) params.append('designation', profile.designation);
+            if (userProfile?.role) params.append('role', userProfile.role);
+            if (profile?.state) params.append('state', profile.state);
+            if (profile?.region) params.append('region', profile.region);
+            if (profile?.num_charging_stations) params.append('numChargingStations', profile.num_charging_stations.toString());
+            if (profile?.assigned_stations) params.append('stationIds', profile.assigned_stations);
+
+            window.location.href = `http://localhost:5174/admin?${params.toString()}`;
+          } else {
+            window.location.href = `http://localhost:5174/admin`;
+          }
+        }
+      } else {
+        // Sign Up Step Navigation
+        if (govStep < 3) {
+          setGovStep(prev => prev + 1);
+          setAuthLoading(false);
+          return;
+        } else {
+          // Final step — create account
+          const { error, needsConfirmation } = await signUp(
+            govData.officialEmail,
+            govData.password,
+            {
+              full_name: govData.fullName,
+              phone: govData.contactNumber,
+              role: govData.role === 'Government User' ? 'government' : (govData.role === 'Operator User' ? 'operator' : 'admin'),
+              org_name: govData.orgName,
+              org_type: govData.orgType,
+              gst_number: govData.gstNumber,
+              org_contact: govData.orgContact,
+              org_address: govData.orgAddress,
+              designation: govData.designation,
+              employee_id: govData.employeeId,
+              department_name: govData.departmentName,
+              region: govData.region,
+              assigned_stations: govData.stationIds,
+              access_level: govData.accessLevel,
+              num_charging_stations: parseInt(govData.numChargingStations) || 0,
+              service_areas: govData.serviceAreas,
+            }
+          );
+          if (error) {
+            setAuthError(error.message);
+          } else if (needsConfirmation) {
+            setGovSuccess(true);
+          } else {
+            const params = new URLSearchParams();
+            params.append('officialEmail', govData.officialEmail);
+            params.append('orgName', govData.orgName);
+            params.append('orgType', govData.orgType);
+            params.append('fullName', govData.fullName);
+            params.append('designation', govData.designation);
+            params.append('role', govData.role === 'Government User' ? 'government' : (govData.role === 'Operator User' ? 'operator' : 'admin'));
+            if (govData.state) params.append('state', govData.state);
+            if (govData.region) params.append('region', govData.region);
+            if (govData.numChargingStations) params.append('numChargingStations', govData.numChargingStations);
+            if (govData.stationIds) params.append('stationIds', govData.stationIds);
+
+            window.location.href = `http://localhost:5174/admin?${params.toString()}`;
+          }
+        }
+      }
+    } catch (err: any) {
+      setAuthError(err.message || 'An unexpected error occurred');
+    } finally {
+      setAuthLoading(false);
+    }
   };
 
   const resetForms = () => {

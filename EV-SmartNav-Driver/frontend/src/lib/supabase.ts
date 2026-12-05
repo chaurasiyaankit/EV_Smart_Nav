@@ -98,3 +98,49 @@ export interface GovProfile {
   num_charging_stations: number;
   service_areas: string | null;
 }
+
+export interface SlotBayAvailability {
+  slot_number: number;
+  available: boolean;
+  booked_until: string | null;
+}
+
+export interface StationAvailabilityResponse {
+  station_id: string;
+  station_name: string;
+  is_active: boolean;
+  total_slots: number;
+  available_slots_count: number;
+  power_kw: number;
+  price_per_kwh: number;
+  connector_types: string[];
+  start_time: string;
+  end_time: string;
+  slots: SlotBayAvailability[];
+}
+
+export interface SlotBooking {
+  id: string;
+  user_id: string;
+  station_id: string;
+  slot_number: number;
+  connector_type: string;
+  start_time: string;
+  end_time: string;
+  status: 'confirmed' | 'cancelled' | 'completed';
+  estimated_kwh: number | null;
+  estimated_cost: number | null;
+  booking_code: string;
+  created_at: string;
+  updated_at?: string;
+  charging_stations?: {
+    id: string;
+    name: string;
+    address: string | null;
+    power_kw: number;
+    price_per_kwh: number;
+    station_type: string;
+    operator_name: string | null;
+    total_slots: number;
+  };
+}

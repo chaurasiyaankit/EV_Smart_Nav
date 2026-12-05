@@ -1,7 +1,7 @@
 import React from 'react';
 import { 
   LayoutDashboard, Navigation, Zap, BrainCircuit, 
-  History, BarChart3, Settings, HelpCircle, ShieldAlert
+  History, BarChart3, Settings, HelpCircle, ShieldAlert, CalendarCheck
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -12,6 +12,7 @@ export function Sidebar({ activeTab, setActiveTab }: { activeTab: string, setAct
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'navigation', label: 'Route Planner', icon: Navigation },
     { id: 'stations', label: 'Charging Stations', icon: Zap },
+    { id: 'bookings', label: 'My Bookings', icon: CalendarCheck },
     { id: 'ai', label: 'AI Prediction', icon: BrainCircuit },
     { id: 'history', label: 'Trip History', icon: History },
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },

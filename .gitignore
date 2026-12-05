@@ -11,6 +11,15 @@ lerna-debug.log*
 node_modules/
 **/node_modules/
 
+# Python caches & virtual environments
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
 # Build outputs
 dist/
 **/dist/

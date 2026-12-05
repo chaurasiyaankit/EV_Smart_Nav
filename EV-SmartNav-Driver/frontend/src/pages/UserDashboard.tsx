@@ -12,6 +12,8 @@ import EmergencyModePage from '../components/EmergencyModePage';
 import AnalyticsPage from '../components/AnalyticsPage';
 import SettingsPage from '../components/SettingsPage';
 import HelpPage from '../components/HelpPage';
+import BookingsPage from '../components/BookingsPage';
+import { SlotBookingModal, type BookableStation } from '../components/SlotBookingModal';
 export default function UserDashboard() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [currentBattery, setCurrentBattery] = useState('100'); // Lifted state
@@ -19,6 +21,7 @@ export default function UserDashboard() {
   const [routeStations, setRouteStations] = useState<any[]>([]);
   const [tripStats, setTripStats] = useState({ distance: '0 km', eta: '0h 0m' });
   const [isCalculatingRoute, setIsCalculatingRoute] = useState(false);
+  const [bookingStation, setBookingStation] = useState<BookableStation | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const handleRouteCalculated = async (data: any) => {
@@ -216,9 +219,11 @@ export default function UserDashboard() {
               setTripStats={setTripStats} 
               setActiveTab={setActiveTab} 
               onRouteCalculated={handleRouteCalculated}
+              onBookStation={(st) => setBookingStation(st)}
             />
           )}
           {activeTab === 'stations' && <ChargingStationsPage />}
+          {activeTab === 'bookings' && <BookingsPage onExploreStations={() => setActiveTab('dashboard')} />}
           
           {activeTab === 'navigation' && (
             <div className="flex flex-col gap-6 w-full h-[calc(100vh-180px)]">
@@ -230,7 +235,7 @@ export default function UserDashboard() {
               <div className="flex-1 flex gap-6 w-full overflow-hidden">
                 {/* Map taking 75% space */}
                 <div className="flex-[3] bg-white/5 border border-white/10 rounded-3xl overflow-hidden relative">
-                  <RouteMap routeCoordinates={routeCoordinates} stations={routeStations} />
+                  <RouteMap routeCoordinates={routeCoordinates} stations={routeStations} onBookStation={(st) => setBookingStation(st)} />
                   
                   {isCalculatingRoute && (
                     <div className="absolute inset-0 bg-black/50 backdrop-blur-md z-50 flex flex-col items-center justify-center rounded-3xl transition-all duration-300">
@@ -276,6 +281,15 @@ export default function UserDashboard() {
                               {st.available_slots} / {st.total_slots}
                             </span>
                           </div>
+                          {st.id && (
+                            <button
+                              type="button"
+                              onClick={() => setBookingStation(st)}
+                              className="mt-3 w-full py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 text-emerald-300 text-xs font-semibold transition-colors"
+                            >
+                              {st.is_pitstop ? 'Book Pitstop Slot' : 'Book Slot'}
+                            </button>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -294,6 +308,12 @@ export default function UserDashboard() {
 
         </main>
       </div>
+
+      <SlotBookingModal
+        station={bookingStation}
+        onClose={() => setBookingStation(null)}
+        onViewBookings={() => setActiveTab('bookings')}
+      />
     </div>
   );
 }

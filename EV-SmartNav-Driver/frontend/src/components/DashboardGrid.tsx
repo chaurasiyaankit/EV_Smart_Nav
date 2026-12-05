@@ -17,6 +17,7 @@ interface DashboardGridProps {
   setTripStats: React.Dispatch<React.SetStateAction<{ distance: string; eta: string }>>;
   setActiveTab: React.Dispatch<React.SetStateAction<string>>;
   onRouteCalculated: (data: any) => Promise<void>;
+  onBookStation?: (station: ChargingStation) => void;
 }
 
 export function DashboardGrid({ 
@@ -26,7 +27,8 @@ export function DashboardGrid({
   tripStats, 
   setTripStats, 
   setActiveTab,
-  onRouteCalculated
+  onRouteCalculated,
+  onBookStation
 }: DashboardGridProps) {
   const { vehicle } = useAuth();
   const [stations, setStations] = useState<ChargingStation[]>([]);
@@ -165,6 +167,14 @@ export function DashboardGrid({
             <span className="text-white/60">Price: <span className="text-emerald-400 font-bold">₹{nextStation?.price_per_kwh ?? '--'}/kWh</span></span>
             <span className="text-white/60">Slots: <span className="text-white font-bold">{nextStation?.available_slots ?? '--'}/{nextStation?.total_slots ?? '--'}</span></span>
           </div>
+          {nextStation && onBookStation && (
+            <button
+              onClick={() => onBookStation(nextStation)}
+              className="mt-4 w-full bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/30 rounded-xl py-2 text-xs font-semibold transition-all"
+            >
+              Book Charging Slot
+            </button>
+          )}
         </div>
 
         {/* Dynamic Re-routing Status */}
@@ -291,7 +301,11 @@ export function DashboardGrid({
               </div>
             ) : (
               filteredStations.map((station) => (
-                <div key={station.id} className="bg-black/30 border border-white/5 rounded-2xl p-4 flex items-center justify-between hover:border-emerald-500/30 transition-colors cursor-pointer">
+                <div
+                  key={station.id}
+                  onClick={() => onBookStation?.(station)}
+                  className="bg-black/30 border border-white/5 rounded-2xl p-4 flex items-center justify-between hover:border-emerald-500/30 transition-colors cursor-pointer"
+                >
                   <div className="flex items-center gap-4">
                     <div className={`w-10 h-10 rounded-full flex items-center justify-center ${station.available_slots === 0 ? 'bg-red-500/20' : 'bg-emerald-500/20'}`}>
                       <Zap className={`w-5 h-5 ${station.available_slots === 0 ? 'text-red-400' : 'text-emerald-400'}`} />
@@ -307,11 +321,25 @@ export function DashboardGrid({
                       </div>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <p className="text-sm font-bold text-emerald-400">₹{station.price_per_kwh}/kWh</p>
-                    <p className="text-[10px] text-white/50 mt-1 uppercase">
-                      {station.available_slots}/{station.total_slots} available
-                    </p>
+                  <div className="text-right flex items-center gap-3">
+                    <div>
+                      <p className="text-sm font-bold text-emerald-400">₹{station.price_per_kwh}/kWh</p>
+                      <p className="text-[10px] text-white/50 mt-1 uppercase">
+                        {station.available_slots}/{station.total_slots} available
+                      </p>
+                    </div>
+                    {onBookStation && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onBookStation(station);
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 text-emerald-400 text-xs font-semibold transition-colors"
+                      >
+                        Book
+                      </button>
+                    )}
                   </div>
                 </div>
               ))
