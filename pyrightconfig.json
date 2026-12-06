@@ -1,0 +1,14 @@
+{
+  "venvPath": ".",
+  "venv": ".venv",
+  "include": [
+    "backend"
+  ],
+  "extraPaths": [
+    "backend/ai-engine",
+    "backend/ml-service"
+  ],
+  "pythonVersion": "3.13",
+  "reportMissingImports": "warning"
+}
+

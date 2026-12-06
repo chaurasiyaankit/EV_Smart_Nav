@@ -1,0 +1,21 @@
+{
+  "model_name": "XGBoost Energy Consumption Regressor",
+  "model_version": "1.1.0",
+  "data_source": "synthetic_telemetry",
+  "training_note": "Trained on synthetic physics-guided EV telemetry (10,000 samples, 80/20 holdout split); real vehicle telematics will improve calibration in future releases.",
+  "features": [
+    "distance_km",
+    "avg_speed_kmh",
+    "elevation_change_m",
+    "traffic_factor"
+  ],
+  "sample_count": 10000,
+  "train_samples": 8000,
+  "test_samples": 2000,
+  "metrics": {
+    "rmse_kwh": 2.0762,
+    "mae_kwh": 1.6151,
+    "r2": 0.9978
+  },
+  "trained_at": "2026-12-06T07:19:24.454259+00:00"
+}

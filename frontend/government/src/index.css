@@ -1,0 +1,124 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --ev-primary: #059669;
+    --ev-dark: #047857;
+    --ev-light: #D1FAE5;
+    --ev-border: #E2E8F0;
+    --ev-white: #FFFFFF;
+    --ev-bg: #F1F5F9;
+    --ev-text: #0F172A;
+    --ev-muted: #64748B;
+    --background: 210 40% 96%;
+    --foreground: 222 47% 11%;
+    --hero-sub-text: 215 16% 47%;
+  }
+
+  html {
+    background-color: #F1F5F9;
+    color: #0F172A;
+    font-family: 'Inter', sans-serif;
+    scroll-behavior: smooth;
+    overflow-x: hidden;
+    overflow-x: clip;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  body {
+    background-color: #F1F5F9;
+    color: #0F172A;
+    font-family: 'Inter', sans-serif;
+    overflow-x: hidden;
+    overflow-x: clip;
+    overscroll-behavior-y: contain;
+  }
+}
+
+/* Primary White SaaS Card Surface */
+.liquid-glass {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+  position: relative;
+  overflow: hidden;
+}
+
+.ev-subcard {
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+}
+
+.ev-input {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  color: #0F172A;
+}
+
+.ev-input:focus {
+  outline: none;
+  border-color: #059669;
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.14);
+}
+
+/* Scrollbar styles globally */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(5, 150, 105, 0.28) #F1F5F9;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #F1F5F9;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(5, 150, 105, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(4, 120, 87, 0.55);
+}
+
+/* Custom Scrollbar for panels, lists & form containers */
+.custom-scrollbar {
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(5, 150, 105, 0.28) #F1F5F9;
+}
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: #F1F5F9;
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(5, 150, 105, 0.28);
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(4, 120, 87, 0.55);
+}
+
+.overflow-x-auto {
+  scroll-behavior: smooth;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  .custom-scrollbar,
+  .overflow-x-auto,
+  .scroll-smooth {
+    scroll-behavior: auto !important;
+  }
+}

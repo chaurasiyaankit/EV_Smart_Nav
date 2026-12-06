@@ -1,0 +1,16 @@
+{
+  "name": "ev-smartnav",
+  "version": "1.0.0",
+  "private": true,
+  "description": "EV SmartNav Unified Navigation & Infrastructure Intelligence Platform",
+  "scripts": {
+    "dev": "node scripts/start.mjs",
+    "start": "node scripts/start.mjs --no-open",
+    "build": "node scripts/start.mjs --build-only",
+    "build:driver": "npm --prefix frontend/driver run build",
+    "build:gov": "npm --prefix frontend/government run build",
+    "install:all": "node scripts/start.mjs --install-only",
+    "test:backend": "node scripts/start.mjs --test-backend"
+  }
+}
+

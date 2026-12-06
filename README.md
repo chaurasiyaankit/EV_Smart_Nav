@@ -1,66 +1,99 @@
 # ⚡ EV SmartNav — Unified Intelligent Navigation & Infrastructure Platform
 
-An advanced, dual-platform ecosystem designed to optimize Electric Vehicle (EV) navigation for civilian drivers and empower government authorities with AI-driven infrastructure intelligence. 
+An advanced, dual-platform ecosystem designed to optimize Electric Vehicle (EV) navigation for civilian drivers and empower government authorities with AI-driven infrastructure intelligence.
 
-EV SmartNav consists of two distinct web applications connected by a shared unified authentication system, powered by a Python Machine Learning backend for predictive route planning, demand forecasting, and automated charging station placement.
+EV SmartNav serves **both** React portals and all FastAPI Machine Learning & Booking APIs through a **single localhost port (`http://localhost:8000`)**, eliminating CORS issues and unifying Supabase authentication.
+
+---
+
+## 📁 Project Structure
+
+```text
+EV_Smart_Nav/
+├── package.json              # Root scripts (`npm run dev`, `npm run build`, `npm run test:backend`)
+├── scripts/start.mjs         # Unified single-port launcher with graceful shutdown
+├── Start_EVSmartNav.bat      # Windows double-click launcher
+├── .env.example              # Shared environment variable template
+├── database/
+│   └── schema.sql            # Unified Supabase PostgreSQL + PostGIS + RLS + RPC schema
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── PRD.md
+│   ├── SRS.md
+│   ├── TEST_PLAN.md
+│   └── requirements.md
+├── frontend/
+│   ├── driver/               # Driver Portal React/Vite app (served at `/`)
+│   └── government/           # Gov & Operator Portal React/Vite app (served at `/admin`)
+└── backend/
+    ├── ai-engine/            # Unified FastAPI server + ML & Slot Bookings (`:8000`)
+    └── ml-service/           # Standalone ML reference modules (K-Means, Prophet, Scoring)
+```
 
 ---
 
 ## 🚀 Key Features
 
-### 🚙 Driver Portal (Civilian)
-* **AI Journey Planner**: Dynamically calculates routes via GraphHopper API, rendering total distance, ETA, and optimal charging pitstops.
-* **Predictive Battery Depletion**: AI models predict energy consumption based on weather, elevation, and vehicle telemetry.
-* **Gamification**: Eco-points system rewarding efficient driving behavior.
+### 🚙 Driver Portal (`http://localhost:8000/`)
+* **Unified Authentication (`/auth`)**: Flip-card Sign In / Sign Up for Civilian Drivers and Government/Operator officials.
+* **AI Journey Planner (`/dashboard`)**: Calculates optimal routes via GraphHopper, predicts battery drain via XGBoost (`ev_energy_model.joblib`), inserts charging pitstops, and saves trips.
+* **Slot Booking System**: Live per-bay slot reservation, double-booking prevention (PostgreSQL GiST exclusion constraints), and booking management.
+* **Charging Stations Explorer**: Real-time charger lookup via OpenChargeMap + Nominatim.
 
-### 🏛️ Infrastructure AI Portal (Gov / Operator)
-* **Station Placement AI**: Uses K-Means clustering to recommend optimal geographic coordinates for new charging infrastructure.
-* **Demand Forecasting**: Time-series Prophet forecasting to predict grid load requirements.
-* **Live Telemetry Dashboard**: Real-time revenue, active sessions, and energy delivery metrics.
+### 🏛️ Government / Operator Portal (`http://localhost:8000/admin`)
+* **Regional Demand Heatmap**: EV adoption density, charger coverage, and gap scoring with live GPS/OSM context.
+* **Station Placement AI**: Interactive map scanning OSM POIs + Supabase stations with multi-factor scoring and deployment persistence.
+* **Demand Forecasting**: Prophet time-series demand forecasting (`GET /api/forecast`).
+* **Charging Stations & Reservation Telemetry**: Grid-load simulation, Supabase Realtime updates, and live driver slot reservation overview.
 
 ---
 
 ## 🛠️ Architecture & Tech Stack
 
-This platform utilizes a decoupled, modern web stack. For a complete deep-dive into the technical stack, packages, UI/UX philosophy, and database schema, please see the [Complete Technical Documentation](ev_smartnav_documentation.md).
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for full details.
 
-*   **Frontends**: React 18, Vite, TypeScript, Tailwind CSS, Leaflet.
-*   **Machine Learning Backend**: FastAPI, Uvicorn, Pandas, Prophet, Scikit-learn.
-*   **Database & Auth**: Supabase (PostgreSQL + GoTrue).
+* **Frontends**: React 19, Vite 8, TypeScript, Tailwind CSS (v4 for Driver, v3 for Government), Leaflet.
+* **Backend & ML**: FastAPI, Uvicorn, Scikit-learn, XGBoost, Prophet, Pandas, Joblib.
+* **Database & Auth**: Supabase (PostgreSQL + PostGIS + `btree_gist` + GoTrue + RLS).
 
 ---
 
 ## 🔑 Test Credentials
 
-Use the following pre-configured test accounts to access the different portals. All logins occur via the unified login page.
-
-| Role | Email | Password | Landing Portal |
+| Role | Email | Password | Landing URL |
 | :--- | :--- | :--- | :--- |
-| **Civilian Driver** | `evdriver@gmail.com` | `1234567890` | `http://localhost:5173/dashboard` |
-| **Government Admin** | `evgov@gmail.com` | `1234567890` | `http://localhost:5174/admin` |
+| **Civilian Driver** | `evdriver@gmail.com` | `1234567890` | `http://localhost:8000/dashboard` |
+| **Government Admin** | `evgov@gmail.com` | `1234567890` | `http://localhost:8000/admin` |
 
-*(Note: To login as Gov, flip the login card to the "Government Official" side).*
+*(Flip the login card on `http://localhost:8000/auth` to sign in as a Government/Operator official.)*
 
 ---
 
-## 🏁 How to Start the Platform
+## 🏁 Setup & One-Command Startup
 
-Starting the platform is entirely automated via a unified batch script.
+### 1. Database Setup (Supabase)
+Run [database/schema.sql](database/schema.sql) in **Supabase Dashboard → SQL Editor**.
 
-### 1. Environment Configuration
-Ensure you have the required `.env` file populated in **both** frontend directories (`EV-SmartNav-Driver/frontend/.env` & `EVSmartnav_part2/EV-Infrastructure-AI/frontend/.env`):
+### 2. Environment Configuration
+Copy `.env.example` to `.env` at the repository root (`EV_Smart_Nav/.env`):
 ```env
 VITE_SUPABASE_URL=https://[YOUR-PROJECT].supabase.co
 VITE_SUPABASE_ANON_KEY=[YOUR-ANON-KEY]
 VITE_OPENCHARGEMAP_API_KEY=[API-KEY]
 ```
 
-### 2. Launching
-1. Double click the **`Start_EVSmartNav.bat`** file located in the root of the project.
-2. The script will open 3 separate terminal windows:
-   - 🟢 ML Backend Engine (Port 8000)
-   - 🔵 Driver Portal Frontend (Port 5173)
-   - 🟣 Gov Portal Frontend (Port 5174)
-3. After a 5-second initialization sequence, your default web browser will automatically open the Unified Authentication Portal at `http://localhost:5173/auth`.
+### 3. Install Python Backend Dependencies
+```powershell
+cd backend/ai-engine
+pip install -r requirements.txt
+cd ../..
+```
 
-**You're all set!** Use the test credentials above to explore the platforms.
+### 4. Start the Complete Platform (One Command)
+```powershell
+npm run dev
+```
+This installs/builds `frontend/driver` and `frontend/government` if needed, starts the unified FastAPI server on **port 8000**, and opens:
+* **Application Entry (Auth / Driver Portal)**: `http://localhost:8000`
+* **Government / Operator Portal**: `http://localhost:8000/admin`
+* **Backend APIs & Swagger Docs**: `http://localhost:8000/docs`

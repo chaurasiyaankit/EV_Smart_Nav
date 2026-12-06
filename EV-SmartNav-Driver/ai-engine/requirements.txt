@@ -1,8 +1,0 @@
-fastapi
-uvicorn
-scikit-learn
-xgboost
-pandas
-numpy
-requests
-joblib
